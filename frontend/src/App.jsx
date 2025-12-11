@@ -1,53 +1,99 @@
 import { useState } from "react";
+import Sidebar from "./components/Sidebar";
+import Header from "./components/Header";
+import UploadCard from "./components/UploadCard";
+import VideoPreview from "./components/VideoPreview";
+import AlertCard from "./components/AlertCard";
 
-function App() {
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [serverResponse, setServerResponse] = useState(null);
 
-  const handleFileChange = (event) => {
-    setSelectedFile(event.target.files[0]);
-  };
+export default function App() {
+const [selectedFile, setSelectedFile] = useState(null);
+const [previewURL, setPreviewURL] = useState(null);
+const [uploadProgress, setUploadProgress] = useState(0);
+const [serverResponse, setServerResponse] = useState(null);
 
-  const handleUpload = async () => {
-    if (!selectedFile) return alert("Please select a file first.");
+const handleFileSelect = (file) => {
+if (!file) return;
+setSelectedFile(file);
+setPreviewURL(URL.createObjectURL(file));
+};
 
-    const formData = new FormData();
-    formData.append("video", selectedFile);
 
-    const res = await fetch("http://localhost:5000/upload", {
-      method: "POST",
-      body: formData,
-    });
+const handleUpload = () => {
+if (!selectedFile) return alert("Choisis un fichier d'abord.");
 
-    const data = await res.json();
-    setServerResponse(data);
-  };
 
-  return (
-    <div className="h-screen flex flex-col items-center justify-center gap-6 bg-gray-900 text-white">
-      <h1 className="text-3xl font-bold">Test Upload ClipForge</h1>
+const formData = new FormData();
+formData.append("video", selectedFile);
 
-      <input 
-        type="file" 
-        accept="video/*" 
-        onChange={handleFileChange}
-        className="text-white"
-      />
 
-      <button 
-        onClick={handleUpload}
-        className="px-4 py-2 bg-blue-600 rounded-lg hover:bg-blue-700"
-      >
-        Upload
-      </button>
+const xhr = new XMLHttpRequest();
+xhr.open("POST", "http://localhost:5000/upload");
 
-      {serverResponse && (
-        <pre className="bg-black/40 p-4 rounded-lg">
-          {JSON.stringify(serverResponse, null, 2)}
-        </pre>
-      )}
-    </div>
-  );
+
+xhr.upload.onprogress = (e) => {
+if (e.lengthComputable) {
+const percent = Math.round((e.loaded / e.total) * 100);
+setUploadProgress(percent);
 }
+};
 
-export default App;
+xhr.onload = () => {
+try {
+const response = JSON.parse(xhr.responseText);
+setServerResponse(response);
+} catch (err) {
+setServerResponse({ error: "Invalid server response" });
+}
+setUploadProgress(0);
+};
+
+
+xhr.onerror = () => {
+setServerResponse({ error: "Upload failed" });
+setUploadProgress(0);
+};
+
+
+xhr.send(formData);
+};
+
+return (
+<div className="min-h-screen bg-gray-50 text-gray-900">
+<div className="max-w-7xl mx-auto grid grid-cols-12 gap-8 py-12 px-6">
+<aside className="col-span-3">
+<Sidebar />
+</aside>
+
+
+<main className="col-span-9">
+<Header />
+
+
+<div className="mt-6 grid grid-cols-12 gap-6">
+<section className="col-span-7">
+<UploadCard
+onFileSelect={handleFileSelect}
+onUpload={handleUpload}
+uploadProgress={uploadProgress}
+selectedFile={selectedFile}
+/>
+
+
+{serverResponse && (
+<div className="mt-6">
+<AlertCard data={serverResponse} />
+</div>
+)}
+</section>
+
+
+<aside className="col-span-5">
+<VideoPreview previewURL={previewURL} />
+</aside>
+</div>
+</main>
+</div>
+</div>
+);
+}
